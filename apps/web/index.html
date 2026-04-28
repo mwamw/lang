@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="en">
+<html lang="zh-CN">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>OfferGraph Command Center</title>
+    <title>OfferGraph 求职 Agent 控制台</title>
     <link rel="stylesheet" href="/static/styles.css" />
   </head>
   <body>
@@ -13,96 +13,158 @@
           <span class="brand-mark">OG</span>
           <div>
             <strong>OfferGraph</strong>
-            <span>Command Center</span>
+            <span>求职 Agent 控制台</span>
           </div>
         </div>
-        <nav>
-          <button class="nav-item active" data-view="overview">Dashboard</button>
-          <button class="nav-item" data-view="packets">Packets</button>
-          <button class="nav-item" data-view="panel">Panel</button>
-          <button class="nav-item" data-view="memory">Memory</button>
+
+        <nav aria-label="主导航">
+          <button class="nav-item active" data-view="overview">执行台</button>
+          <button class="nav-item" data-view="packets">申请包</button>
+          <button class="nav-item" data-view="panel">评审团</button>
+          <button class="nav-item" data-view="memory">记忆库</button>
         </nav>
+
         <div class="run-card">
-          <span>Latest run</span>
-          <strong id="latestRun">No run yet</strong>
-          <button id="runDemo" class="primary">Run sample campaign</button>
+          <span>最近一次运行</span>
+          <strong id="latestRun">暂无记录</strong>
+          <button id="loadSample" class="secondary">加载示例数据</button>
+          <button id="runDemo" class="primary">运行当前数据</button>
+          <button id="refreshRuns" class="secondary">刷新历史</button>
+        </div>
+
+        <div class="input-card">
+          <div class="input-head">
+            <strong>候选人资料</strong>
+            <span id="profileStatus">未加载</span>
+          </div>
+          <label class="file-button">
+            上传 Profile JSON
+            <input id="profileFile" type="file" accept="application/json,.json" />
+          </label>
+          <textarea id="resumeText" rows="6" placeholder="也可以直接粘贴中文或英文简历文本"></textarea>
+          <div class="inline-fields">
+            <input id="candidateName" type="text" placeholder="姓名，可选" />
+            <input id="targetRole" type="text" placeholder="目标岗位，可选" />
+          </div>
+          <button id="parseResume" class="secondary">从简历文本生成资料</button>
+        </div>
+
+        <div class="input-card">
+          <div class="input-head">
+            <strong>岗位需求</strong>
+            <span id="jobsStatus">未加载</span>
+          </div>
+          <label class="file-button">
+            上传 Jobs JSON
+            <input id="jobsFile" type="file" accept="application/json,.json" />
+          </label>
+          <textarea id="jobText" rows="7" placeholder="也可以直接粘贴岗位 JD、招聘要求或职位链接正文"></textarea>
+          <div class="inline-fields">
+            <input id="companyName" type="text" placeholder="公司名，可选" />
+            <input id="jobTitle" type="text" placeholder="岗位名，可选" />
+          </div>
+          <button id="parseJob" class="secondary">从岗位文本生成需求</button>
         </div>
       </aside>
 
       <main class="workspace">
         <header class="topbar">
           <div>
-            <h1>Job Search Ops</h1>
-            <p>Evidence-backed applications, recruiter simulation, and interview drills.</p>
+            <h1>求职作战工作流</h1>
+            <p id="runStatus">等待启动。运行后可实时查看每个 Agent 节点的执行过程。</p>
           </div>
           <div class="actions">
-            <button id="refreshRuns" class="ghost">Refresh</button>
-            <a class="ghost" href="/docs" target="_blank" rel="noreferrer">API Docs</a>
+            <span id="liveBadge" class="badge idle">空闲</span>
+            <a class="ghost" href="/docs" target="_blank" rel="noreferrer">API 文档</a>
           </div>
         </header>
 
         <section class="metrics">
           <div>
-            <span>Opportunities</span>
+            <span>目标岗位</span>
             <strong id="metricJobs">0</strong>
           </div>
           <div>
-            <span>Application packets</span>
+            <span>申请包</span>
             <strong id="metricPackets">0</strong>
           </div>
           <div>
-            <span>Top match</span>
+            <span>最高匹配</span>
             <strong id="metricTop">0.00</strong>
           </div>
           <div>
-            <span>Interview drills</span>
+            <span>面试题</span>
             <strong id="metricQuestions">0</strong>
           </div>
         </section>
 
         <section class="view active" id="overview">
-          <div class="section-head">
-            <h2>Opportunity Ranking</h2>
-            <span id="runStatus">Waiting for a campaign run</span>
-          </div>
-          <div class="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Role</th>
-                  <th>Score</th>
-                  <th>Priority</th>
-                  <th>Status</th>
-                  <th>Warnings</th>
-                </tr>
-              </thead>
-              <tbody id="packetRows"></tbody>
-            </table>
+          <div class="overview-grid">
+            <section class="panel">
+              <div class="section-head">
+                <h2>Agent 执行过程</h2>
+                <span id="eventCount">0 个事件</span>
+              </div>
+              <ol id="timeline" class="timeline">
+                <li class="empty">点击“运行示例流程”后，这里会实时显示节点进度。</li>
+              </ol>
+            </section>
+
+            <section class="panel">
+              <div class="section-head">
+                <h2>岗位排序</h2>
+                <span>最终申请包生成后更新</span>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>岗位</th>
+                      <th>匹配</th>
+                      <th>优先级</th>
+                      <th>状态</th>
+                      <th>警告</th>
+                    </tr>
+                  </thead>
+                  <tbody id="packetRows">
+                    <tr>
+                      <td colspan="5" class="placeholder">暂无申请包</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </section>
           </div>
         </section>
 
         <section class="view" id="packets">
           <div class="section-head">
-            <h2>Resume Evidence</h2>
-            <span>Claims must map to artifacts</span>
+            <h2>证据驱动申请包</h2>
+            <span>每条简历亮点都关联 evidence id</span>
           </div>
-          <div id="resumeList" class="stack"></div>
+          <div id="resumeList" class="stack">
+            <article class="item empty">暂无申请包。请先运行一次工作流。</article>
+          </div>
         </section>
 
         <section class="view" id="panel">
           <div class="section-head">
-            <h2>Recruiter Panel</h2>
-            <span>ATS, recruiter, manager, engineer</span>
+            <h2>招聘评审团</h2>
+            <span>ATS、招聘专员、Hiring Manager、挑剔工程师</span>
           </div>
-          <div id="panelList" class="grid"></div>
+          <div id="panelList" class="grid">
+            <article class="item empty">暂无评审结果。</article>
+          </div>
         </section>
 
         <section class="view" id="memory">
           <div class="section-head">
-            <h2>Career Memory</h2>
-            <span>Preferences, applications, and gaps</span>
+            <h2>长期记忆</h2>
+            <span>偏好、技能缺口、投递状态</span>
           </div>
-          <div id="memoryList" class="stack compact"></div>
+          <div id="memoryList" class="stack compact">
+            <article class="item empty">暂无记忆记录。</article>
+          </div>
         </section>
       </main>
     </div>
@@ -110,4 +172,3 @@
     <script src="/static/app.js"></script>
   </body>
 </html>
-
