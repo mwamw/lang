@@ -1,0 +1,45 @@
+{
+  "jobs": [
+    {
+      "id": "job-agent-platform",
+      "company": "Northstar AI",
+      "title": "AI Agent Platform Engineer",
+      "location": "Remote",
+      "seniority": "senior",
+      "description": "Build production agent workflows for enterprise users. Own Python services, LangGraph orchestration, tracing, evaluation, and reliability. Partner with product teams to ship agent features with measurable quality gates.",
+      "requirements": [
+        "Strong Python backend experience",
+        "Experience with LangGraph or LangChain",
+        "RAG, evaluation, observability, and production debugging",
+        "FastAPI, Postgres, Docker"
+      ],
+      "nice_to_have": [
+        "LangSmith tracing",
+        "Kubernetes",
+        "Experience building internal developer platforms"
+      ],
+      "source_url": "https://example.com/jobs/agent-platform"
+    },
+    {
+      "id": "job-cloud-data",
+      "company": "Atlas Cloud",
+      "title": "Cloud Data Engineer",
+      "location": "Singapore",
+      "seniority": "mid",
+      "description": "Design data pipelines, operate cloud infrastructure, and support analytics workloads. This role involves AWS, Kubernetes, SQL performance, and stakeholder communication in a fast-paced environment.",
+      "requirements": [
+        "AWS production experience",
+        "Kubernetes and Docker",
+        "SQL and Postgres performance tuning",
+        "Python automation"
+      ],
+      "nice_to_have": [
+        "Airflow",
+        "Observability",
+        "Cost optimization"
+      ],
+      "source_url": "https://example.com/jobs/cloud-data"
+    }
+  ]
+}
+

@@ -1,0 +1,10 @@
+services:
+  api:
+    image: python:3.10-slim
+    working_dir: /app
+    volumes:
+      - ..:/app
+    command: bash -lc "pip install -e '.[dev]' && uvicorn apps.api.main:app --host 0.0.0.0 --port 8000"
+    ports:
+      - "8000:8000"
+

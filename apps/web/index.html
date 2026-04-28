@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>OfferGraph Command Center</title>
+    <link rel="stylesheet" href="/static/styles.css" />
+  </head>
+  <body>
+    <div class="shell">
+      <aside class="sidebar">
+        <div class="brand">
+          <span class="brand-mark">OG</span>
+          <div>
+            <strong>OfferGraph</strong>
+            <span>Command Center</span>
+          </div>
+        </div>
+        <nav>
+          <button class="nav-item active" data-view="overview">Dashboard</button>
+          <button class="nav-item" data-view="packets">Packets</button>
+          <button class="nav-item" data-view="panel">Panel</button>
+          <button class="nav-item" data-view="memory">Memory</button>
+        </nav>
+        <div class="run-card">
+          <span>Latest run</span>
+          <strong id="latestRun">No run yet</strong>
+          <button id="runDemo" class="primary">Run sample campaign</button>
+        </div>
+      </aside>
+
+      <main class="workspace">
+        <header class="topbar">
+          <div>
+            <h1>Job Search Ops</h1>
+            <p>Evidence-backed applications, recruiter simulation, and interview drills.</p>
+          </div>
+          <div class="actions">
+            <button id="refreshRuns" class="ghost">Refresh</button>
+            <a class="ghost" href="/docs" target="_blank" rel="noreferrer">API Docs</a>
+          </div>
+        </header>
+
+        <section class="metrics">
+          <div>
+            <span>Opportunities</span>
+            <strong id="metricJobs">0</strong>
+          </div>
+          <div>
+            <span>Application packets</span>
+            <strong id="metricPackets">0</strong>
+          </div>
+          <div>
+            <span>Top match</span>
+            <strong id="metricTop">0.00</strong>
+          </div>
+          <div>
+            <span>Interview drills</span>
+            <strong id="metricQuestions">0</strong>
+          </div>
+        </section>
+
+        <section class="view active" id="overview">
+          <div class="section-head">
+            <h2>Opportunity Ranking</h2>
+            <span id="runStatus">Waiting for a campaign run</span>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Role</th>
+                  <th>Score</th>
+                  <th>Priority</th>
+                  <th>Status</th>
+                  <th>Warnings</th>
+                </tr>
+              </thead>
+              <tbody id="packetRows"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="view" id="packets">
+          <div class="section-head">
+            <h2>Resume Evidence</h2>
+            <span>Claims must map to artifacts</span>
+          </div>
+          <div id="resumeList" class="stack"></div>
+        </section>
+
+        <section class="view" id="panel">
+          <div class="section-head">
+            <h2>Recruiter Panel</h2>
+            <span>ATS, recruiter, manager, engineer</span>
+          </div>
+          <div id="panelList" class="grid"></div>
+        </section>
+
+        <section class="view" id="memory">
+          <div class="section-head">
+            <h2>Career Memory</h2>
+            <span>Preferences, applications, and gaps</span>
+          </div>
+          <div id="memoryList" class="stack compact"></div>
+        </section>
+      </main>
+    </div>
+
+    <script src="/static/app.js"></script>
+  </body>
+</html>
+

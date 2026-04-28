@@ -1,0 +1,78 @@
+{
+  "name": "Alex Chen",
+  "target_roles": ["AI Engineer", "Backend Engineer", "Agent Engineer"],
+  "location": "Shanghai / Remote",
+  "years_experience": 4.5,
+  "headline": "Backend and AI engineer with production experience in Python services, RAG systems, and agent workflows",
+  "skills": [
+    {"name": "Python", "category": "language", "years": 5, "confidence": 0.95},
+    {"name": "FastAPI", "category": "framework", "years": 3, "confidence": 0.9},
+    {"name": "LangGraph", "category": "ai", "years": 1, "confidence": 0.8},
+    {"name": "RAG", "category": "ai", "years": 2, "confidence": 0.85},
+    {"name": "Postgres", "category": "data", "years": 3, "confidence": 0.82},
+    {"name": "Docker", "category": "cloud", "years": 3, "confidence": 0.8},
+    {"name": "Evaluation", "category": "ai", "years": 1.5, "confidence": 0.75},
+    {"name": "Observability", "category": "process", "years": 2, "confidence": 0.7}
+  ],
+  "projects": [
+    {
+      "name": "SupportRAG",
+      "role": "Lead backend engineer",
+      "summary": "Built a retrieval system for customer support and internal knowledge search.",
+      "outcomes": ["Reduced manual ticket triage time by 38% with source-grounded retrieval and answer verification"],
+      "skills": ["Python", "FastAPI", "RAG", "Postgres", "Evaluation"],
+      "evidence_ids": ["ev-rag-benchmark", "ev-support-api"]
+    },
+    {
+      "name": "AgentOps",
+      "role": "AI platform engineer",
+      "summary": "Created a workflow runtime for multi-step LLM tasks with tracing and replay.",
+      "outcomes": ["Introduced graph-level checkpoints, structured traces, and regression evals for LLM workflows"],
+      "skills": ["Python", "LangGraph", "Observability", "Docker"],
+      "evidence_ids": ["ev-agentops-demo", "ev-tracing-doc"]
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-rag-benchmark",
+      "type": "benchmark",
+      "title": "SupportRAG retrieval benchmark",
+      "url": "https://example.com/supportrag-benchmark",
+      "summary": "Benchmark report covering retrieval precision, answer faithfulness, and latency.",
+      "skills": ["RAG", "Evaluation", "Postgres"],
+      "impact_score": 0.9
+    },
+    {
+      "id": "ev-support-api",
+      "type": "repo",
+      "title": "SupportRAG FastAPI service",
+      "url": "https://example.com/supportrag-api",
+      "summary": "API service with ingestion, search, and answer-generation endpoints.",
+      "skills": ["Python", "FastAPI", "Postgres"],
+      "impact_score": 0.82
+    },
+    {
+      "id": "ev-agentops-demo",
+      "type": "demo",
+      "title": "AgentOps graph replay demo",
+      "url": "https://example.com/agentops-demo",
+      "summary": "Demo showing checkpoint resume, failed-node replay, and panel-style agent review.",
+      "skills": ["Python", "LangGraph", "Docker"],
+      "impact_score": 0.86
+    },
+    {
+      "id": "ev-tracing-doc",
+      "type": "doc",
+      "title": "Workflow observability design note",
+      "url": "https://example.com/agentops-tracing",
+      "summary": "Design document for traces, run metadata, and eval dashboards.",
+      "skills": ["Observability", "Evaluation"],
+      "impact_score": 0.76
+    }
+  ],
+  "constraints": [
+    "Prefer AI infrastructure or product engineering roles.",
+    "Avoid roles that are mostly manual data labeling or prompt-only operations."
+  ]
+}
+
