@@ -1,71 +1,44 @@
 from __future__ import annotations
 
-import hashlib
-import re
-
-from offergraph.schemas import CandidateProfile, CandidateSkill, EvidenceItem, EvidenceType, ProjectArtifact, SkillCategory
-from offergraph.services.text import extract_skill_mentions, sentence_chunks
+from offergraph.agents.llm import complete_json, get_llm_provider
+from offergraph.schemas import CandidateProfile
 
 
 def profile_from_text(text: str, *, name: str = "候选人", target_role: str = "AI Engineer") -> CandidateProfile:
-    clean = re.sub(r"\s+", " ", text).strip()
-    skills = extract_skill_mentions(clean)
-    if not skills:
-        skills = _fallback_skills(clean)
+    llm = get_llm_provider()
+    
+    system_prompt = f"""You are an expert HR agent parsing raw resume text into structured JSON.
+You MUST return ONLY valid JSON matching this exact schema:
+{{
+  "name": "{name}",
+  "target_roles": ["{target_role}"],
+  "location": "string (e.g. Remote, city)",
+  "years_experience": number (float, e.g. 5.5),
+  "headline": "string (A short professional summary, max 240 chars)",
+  "skills": [
+    {{"name": "string", "category": "language|framework|data|cloud|ai|product|process", "years": number, "confidence": number (between 0.0 and 1.0)}}
+  ],
+  "projects": [
+    {{"name": "string", "role": "string", "summary": "string", "outcomes": ["string"], "skills": ["string"], "evidence_ids": ["string (e.g. ev-1)"]}}
+  ],
+  "evidence": [
+    {{"id": "string (matching evidence_ids)", "type": "repo|commit|pr|blog|demo|benchmark|doc|metric", "title": "string", "summary": "string", "skills": ["string"], "impact_score": number (between 0.0 and 1.0)}}
+  ],
+  "constraints": ["string (e.g. Cannot relocate, requires visa)"]
+}}
 
-    evidence_id = f"resume-{hashlib.sha1(clean.encode('utf-8')).hexdigest()[:10]}"
-    chunks = sentence_chunks(text, limit=8)
-    headline = chunks[0] if chunks else f"{target_role} candidate"
-    project_summary = " ".join(chunks[1:4]) or headline
+Rules:
+1. Ensure `evidence_ids` in `projects` refer to valid `id` fields in `evidence`.
+2. Do not write markdown blocks around JSON.
+"""
 
-    return CandidateProfile(
-        name=name,
-        target_roles=[target_role],
-        headline=headline[:240],
-        skills=[
-            CandidateSkill(name=skill, category=_skill_category(skill), years=0, confidence=0.65)
-            for skill in skills[:18]
-        ],
-        projects=[
-            ProjectArtifact(
-                name="Resume Evidence",
-                role=target_role,
-                summary=project_summary[:600],
-                outcomes=chunks[1:4],
-                skills=skills[:12],
-                evidence_ids=[evidence_id],
-            )
-        ],
-        evidence=[
-            EvidenceItem(
-                id=evidence_id,
-                type=EvidenceType.doc,
-                title="Uploaded resume text",
-                summary=clean[:900],
-                skills=skills[:12],
-                impact_score=0.65,
-            )
-        ],
-    )
+    prompt = f"Parse the following candidate profile text into JSON:\n\n{text[:6000]}"
+    
+    data = complete_json(llm, prompt, system=system_prompt, json_model=CandidateProfile)
+    if "name" not in data or not data["name"]:
+        data["name"] = name
+    if "target_roles" not in data or not data["target_roles"]:
+        data["target_roles"] = [target_role]
+        
+    return CandidateProfile(**data)
 
-
-def _fallback_skills(text: str) -> list[str]:
-    candidates = re.findall(r"[A-Za-z][A-Za-z0-9+#.]{2,}", text)
-    seen: list[str] = []
-    for item in candidates:
-        if item.lower() not in {skill.lower() for skill in seen}:
-            seen.append(item)
-    return seen[:12]
-
-
-def _skill_category(skill: str) -> SkillCategory:
-    lower = skill.lower()
-    if lower in {"python", "typescript", "javascript", "java", "go", "rust", "sql"}:
-        return SkillCategory.language
-    if lower in {"rag", "llm", "langgraph", "langchain", "evaluation"}:
-        return SkillCategory.ai
-    if lower in {"postgres", "vector"}:
-        return SkillCategory.data
-    if lower in {"aws", "docker", "kubernetes"}:
-        return SkillCategory.cloud
-    return SkillCategory.framework

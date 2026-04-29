@@ -58,12 +58,17 @@ def generate_interview_questions(normalized: NormalizedJob, match: MatchScore) -
             ]
         },
     }
+    from pydantic import BaseModel
+    class QuestionsResponse(BaseModel):
+        questions: list[InterviewQuestion]
+
     try:
         data = complete_json(
             llm,
             json.dumps(prompt, ensure_ascii=False),
             system="You are a senior technical interviewer. Return valid JSON only.",
             expected_key="questions",
+            json_model=QuestionsResponse,
         )
     except ValueError:
         return base

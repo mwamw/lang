@@ -28,12 +28,12 @@ const LABELS = {
 };
 
 function escapeHtml(value) {
-  return String(value ?? "")
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#039;");
+  return String(value || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#039;");
 }
 
 function setText(id, value) {
@@ -42,29 +42,43 @@ function setText(id, value) {
 }
 
 function scoreMap(run) {
-  return Object.fromEntries((run.match_scores || []).map((score) => [score.job_id, score]));
+  return (run.match_scores || []).reduce((acc, score) => {
+    acc[score.job_id] = score;
+    return acc;
+  }, {});
 }
 
 function jobMap(run) {
-  return Object.fromEntries((run.raw_jobs || []).map((job) => [job.id, job]));
+  return (run.raw_jobs || []).reduce((acc, job) => {
+    acc[job.id] = job;
+    return acc;
+  }, {});
 }
 
 function setRunning(isRunning) {
   state.running = isRunning;
   const button = $("#runDemo");
   const badge = $("#liveBadge");
-  button.disabled = isRunning;
-  button.textContent = isRunning ? "Agent 执行中..." : "运行当前数据";
-  badge.textContent = isRunning ? "执行中" : "空闲";
-  badge.className = `badge ${isRunning ? "live" : "idle"}`;
+  if (button) {
+    button.disabled = isRunning;
+    button.textContent = isRunning ? "Agent 执行中..." : "运行当前数据";
+  }
+  if (badge) {
+    badge.textContent = isRunning ? "执行中" : "空闲";
+    badge.className = `badge ${isRunning ? "live" : "idle"}`;
+  }
 }
 
 async function loadSamples() {
-  const response = await fetch("/samples");
-  state.samples = await response.json();
-  state.profile = state.samples.profile;
-  state.jobs = state.samples.jobs;
-  updateInputStatus("已加载示例数据");
+  try {
+    const response = await fetch("/samples");
+    state.samples = await response.json();
+    state.profile = state.samples.profile;
+    state.jobs = state.samples.jobs;
+    updateInputStatus("已加载示例数据");
+  } catch (err) {
+    console.error("加载示例失败", err);
+  }
 }
 
 async function runCurrentCampaign() {
@@ -112,6 +126,7 @@ async function runCurrentCampaign() {
     setText("#runStatus", "执行失败，请检查后端日志或 LLM 配置。");
   } finally {
     setRunning(false);
+    renderTimeline();
   }
 }
 
@@ -152,23 +167,41 @@ async function parseResumeText() {
     return;
   }
 
-  const response = await fetch("/parse/resume", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      text,
-      name: $("#candidateName").value.trim() || "候选人",
-      target_role: $("#targetRole").value.trim() || "AI Engineer",
-    }),
-  });
+  const btn = $("#parseResume");
+  const originalText = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = "正在解析简历...";
+  updateProfileStatus("正在通过大模型分析简历，请稍候...");
 
-  if (!response.ok) {
-    updateProfileStatus("简历解析失败");
-    return;
+  try {
+    const response = await fetch("/parse/resume", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        text,
+        name: $("#candidateName").value.trim() || "候选人",
+        target_role: $("#targetRole").value.trim() || "AI Engineer",
+      }),
+    });
+
+    if (!response.ok) {
+      const errorBody = await response.json();
+      const msg = errorBody.detail || "简历解析失败";
+      updateProfileStatus(msg);
+      pushTimeline({ step: "解析错误", message: msg, type: "error" });
+      return;
+    }
+
+    state.profile = await response.json();
+    updateInputStatus("已从简历文本生成资料");
+  } catch (error) {
+    const msg = error.message || "请求异常";
+    updateProfileStatus(msg);
+    pushTimeline({ step: "请求错误", message: msg, type: "error" });
+  } finally {
+    btn.disabled = false;
+    btn.textContent = originalText;
   }
-
-  state.profile = await response.json();
-  updateInputStatus("已从简历文本生成资料");
 }
 
 async function parseJobText() {
@@ -178,34 +211,56 @@ async function parseJobText() {
     return;
   }
 
-  const response = await fetch("/parse/job", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      text,
-      company: $("#companyName").value.trim() || "Unknown",
-      title: $("#jobTitle").value.trim() || "Imported Role",
-    }),
-  });
+  const btn = $("#parseJob");
+  const originalText = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = "正在解析岗位...";
+  updateJobsStatus("正在分析岗位需求，请稍候...");
 
-  if (!response.ok) {
-    updateJobsStatus("岗位解析失败");
-    return;
+  try {
+    const response = await fetch("/parse/job", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        text,
+        company: $("#companyName").value.trim() || "Unknown",
+        title: $("#jobTitle").value.trim() || "Imported Role",
+      }),
+    });
+
+    if (!response.ok) {
+      const errorBody = await response.json();
+      const msg = errorBody.detail || "岗位解析失败";
+      updateJobsStatus(msg);
+      pushTimeline({ step: "解析错误", message: msg, type: "error" });
+      return;
+    }
+
+    const job = await response.json();
+    state.jobs = [job];
+    updateInputStatus("已从岗位文本生成需求");
+  } catch (error) {
+    const msg = error.message || "请求异常";
+    updateJobsStatus(msg);
+    pushTimeline({ step: "请求错误", message: msg, type: "error" });
+  } finally {
+    btn.disabled = false;
+    btn.textContent = originalText;
   }
-
-  const job = await response.json();
-  state.jobs = [job];
-  updateInputStatus("已从岗位文本生成需求");
 }
 
 function updateProfileStatus(message) {
   const detail = state.profile ? `${message}：${state.profile.name || "候选人"}` : message;
   setText("#profileStatus", detail);
+  const btn = $("#viewProfileBtn");
+  if (btn) btn.style.display = state.profile ? "inline-block" : "none";
 }
 
 function updateJobsStatus(message) {
   const detail = state.jobs.length ? `${message}：${state.jobs.length} 个岗位` : message;
   setText("#jobsStatus", detail);
+  const btn = $("#viewJobsBtn");
+  if (btn) btn.style.display = state.jobs.length ? "inline-block" : "none";
 }
 
 function updateInputStatus(message) {
@@ -235,10 +290,10 @@ async function readEventStream(body) {
 }
 
 function handleSseBlock(block) {
-  const eventLine = block.split("\n").find((line) => line.startsWith("event:"));
   const dataLine = block.split("\n").find((line) => line.startsWith("data:"));
   if (!dataLine) return;
 
+  const eventLine = block.split("\n").find((line) => line.startsWith("event:"));
   const event = eventLine ? eventLine.replace("event:", "").trim() : "message";
   const payload = JSON.parse(dataLine.replace("data:", "").trim());
 
@@ -273,20 +328,24 @@ function pushTimeline(item) {
 }
 
 async function refreshRuns(loadLatest = true) {
-  const response = await fetch("/runs");
-  const runs = await response.json();
-  if (runs.length && loadLatest && !state.latest) {
-    const latest = await fetch(`/runs/${runs[0].id}`);
-    state.latest = await latest.json();
-    setText("#latestRun", state.latest.run_id || runs[0].id);
-    setText("#runStatus", "已加载最近一次历史运行。");
-    state.timeline = (state.latest.audit_log || []).map((message, index) => ({
-      step: `历史事件 ${index + 1}`,
-      message,
-      type: "history",
-      at: "历史",
-    }));
-    render();
+  try {
+    const response = await fetch("/runs");
+    const runs = await response.json();
+    if (runs.length && loadLatest && !state.latest) {
+      const latest = await fetch(`/runs/${runs[0].id}`);
+      state.latest = await latest.json();
+      setText("#latestRun", state.latest.run_id || runs[0].id);
+      setText("#runStatus", "已加载最近一次历史运行。");
+      state.timeline = (state.latest.audit_log || []).map((message, index) => ({
+        step: `历史事件 ${index + 1}`,
+        message,
+        type: "history",
+        at: "历史",
+      }));
+      render();
+    }
+  } catch (err) {
+    console.error("刷新历史失败", err);
   }
 }
 
@@ -314,13 +373,14 @@ function renderMetricsFromProgress(metrics) {
 
 function renderTimeline() {
   const timeline = $("#timeline");
+  if (!timeline) return;
   setText("#eventCount", `${state.timeline.length} 个事件`);
-  if (!state.timeline.length) {
+  if (!state.timeline.length && !state.running) {
     timeline.innerHTML = `<li class="empty">点击“运行示例流程”后，这里会实时显示节点进度。</li>`;
     return;
   }
 
-  timeline.innerHTML = state.timeline
+  let html = state.timeline
     .map(
       (item) => `<li class="${escapeHtml(item.type)}">
         <span class="dot"></span>
@@ -332,6 +392,18 @@ function renderTimeline() {
       </li>`,
     )
     .join("");
+
+  if (state.running) {
+    html += `<li class="running">
+        <span class="dot"></span>
+        <div>
+          <strong>Agent 思考中</strong>
+          <p>正在分析和处理数据<span class="loading-dots"></span></p>
+        </div>
+      </li>`;
+  }
+
+  timeline.innerHTML = html;
   timeline.scrollTop = timeline.scrollHeight;
 }
 
@@ -352,12 +424,14 @@ function render() {
 }
 
 function renderPacketRows(packets, jobs, scores) {
+  const container = $("#packetRows");
+  if (!container) return;
   if (!packets.length) {
-    $("#packetRows").innerHTML = `<tr><td colspan="5" class="placeholder">暂无申请包</td></tr>`;
+    container.innerHTML = `<tr><td colspan="5" class="placeholder">暂无申请包</td></tr>`;
     return;
   }
 
-  $("#packetRows").innerHTML = packets
+  container.innerHTML = packets
     .map((packet) => {
       const job = jobs[packet.job_id] || {};
       const score = scores[packet.job_id]?.score || 0;
@@ -374,12 +448,14 @@ function renderPacketRows(packets, jobs, scores) {
 }
 
 function renderResumes(packets) {
+  const container = $("#resumeList");
+  if (!container) return;
   if (!packets.length) {
-    $("#resumeList").innerHTML = `<article class="item empty">暂无申请包。请先运行一次工作流。</article>`;
+    container.innerHTML = `<article class="item empty">暂无申请包。请先运行一次工作流。</article>`;
     return;
   }
 
-  $("#resumeList").innerHTML = packets
+  container.innerHTML = packets
     .map((packet) => {
       const bullets = (packet.resume.bullets || [])
         .map(
@@ -404,12 +480,14 @@ function renderResumes(packets) {
 }
 
 function renderPanel(feedback) {
+  const container = $("#panelList");
+  if (!container) return;
   if (!feedback.length) {
-    $("#panelList").innerHTML = `<article class="item empty">暂无评审结果。</article>`;
+    container.innerHTML = `<article class="item empty">暂无评审结果。</article>`;
     return;
   }
 
-  $("#panelList").innerHTML = feedback
+  container.innerHTML = feedback
     .map(
       (item) => `<article class="item">
         <h3>${escapeHtml(LABELS[item.persona] || item.persona)} <span class="score">${Number(item.score || 0).toFixed(2)}</span></h3>
@@ -421,12 +499,14 @@ function renderPanel(feedback) {
 }
 
 function renderMemory(records) {
+  const container = $("#memoryList");
+  if (!container) return;
   if (!records.length) {
-    $("#memoryList").innerHTML = `<article class="item empty">暂无记忆记录。</article>`;
+    container.innerHTML = `<article class="item empty">暂无记忆记录。</article>`;
     return;
   }
 
-  $("#memoryList").innerHTML = records
+  container.innerHTML = records
     .slice(-24)
     .map(
       (record) => `<article class="item">
@@ -448,12 +528,53 @@ function bindNavigation() {
   });
 }
 
+// Bind everything
 bindNavigation();
-$("#loadSample").addEventListener("click", loadSamples);
-$("#runDemo").addEventListener("click", runCurrentCampaign);
-$("#refreshRuns").addEventListener("click", () => refreshRuns(true));
-$("#profileFile").addEventListener("change", handleProfileFile);
-$("#jobsFile").addEventListener("change", handleJobsFile);
-$("#parseResume").addEventListener("click", parseResumeText);
-$("#parseJob").addEventListener("click", parseJobText);
+if ($("#loadSample")) $("#loadSample").addEventListener("click", loadSamples);
+if ($("#runDemo")) $("#runDemo").addEventListener("click", runCurrentCampaign);
+if ($("#refreshRuns")) $("#refreshRuns").addEventListener("click", () => refreshRuns(true));
+if ($("#profileFile")) $("#profileFile").addEventListener("change", handleProfileFile);
+if ($("#jobsFile")) $("#jobsFile").addEventListener("change", handleJobsFile);
+if ($("#parseResume")) $("#parseResume").addEventListener("click", parseResumeText);
+if ($("#parseJob")) $("#parseJob").addEventListener("click", parseJobText);
+
+let currentEditTarget = null;
+
+function openJsonModal(target) {
+  currentEditTarget = target;
+  const data = target === 'profile' ? state.profile : state.jobs;
+  $("#jsonEditor").value = JSON.stringify(data, null, 2);
+  $("#modalTitle").textContent = target === 'profile' ? "编辑候选人资料 (JSON)" : "编辑岗位需求 (JSON)";
+  $("#jsonError").style.display = "none";
+  $("#jsonModal").style.display = "flex";
+}
+
+function closeJsonModal() {
+  $("#jsonModal").style.display = "none";
+}
+
+function saveJsonModal() {
+  try {
+    const text = $("#jsonEditor").value;
+    const parsed = JSON.parse(text);
+    if (currentEditTarget === 'profile') {
+      state.profile = parsed;
+      updateInputStatus("已手动修改资料");
+    } else {
+      state.jobs = Array.isArray(parsed) ? parsed : [parsed];
+      updateInputStatus("已手动修改需求");
+    }
+    closeJsonModal();
+  } catch (error) {
+    $("#jsonError").style.display = "block";
+    $("#jsonError").textContent = "JSON 格式错误：" + error.message;
+  }
+}
+
+if ($("#viewProfileBtn")) $("#viewProfileBtn").addEventListener("click", () => openJsonModal('profile'));
+if ($("#viewJobsBtn")) $("#viewJobsBtn").addEventListener("click", () => openJsonModal('jobs'));
+if ($("#closeModal")) $("#closeModal").addEventListener("click", closeJsonModal);
+if ($("#saveJsonBtn")) $("#saveJsonBtn").addEventListener("click", saveJsonModal);
+
+// Initial load
 refreshRuns(true);

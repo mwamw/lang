@@ -108,6 +108,7 @@ def build_resume_variant(profile: CandidateProfile, normalized: NormalizedJob) -
             llm,
             json.dumps(prompt, ensure_ascii=False),
             system="You are an evidence-first technical resume editor. Return valid JSON only.",
+            json_model=ResumeVariant,
         )
     except ValueError:
         return base

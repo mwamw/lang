@@ -59,6 +59,7 @@ def normalize_job(job: JobPosting, known_skills: set[str] | None = None) -> Norm
             llm,
             json.dumps(prompt, ensure_ascii=False),
             system="You are a precise technical recruiter parsing job descriptions. Return valid JSON only.",
+            json_model=NormalizedJob,
         )
     except ValueError:
         return base

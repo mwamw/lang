@@ -7,5 +7,5 @@ from dotenv import load_dotenv
 
 def load_project_env() -> None:
     root = Path(__file__).resolve().parents[1]
-    load_dotenv(root / ".env", override=False)
+    load_dotenv(root / ".env")
 

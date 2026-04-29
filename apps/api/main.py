@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Any, Iterable
 from uuid import uuid4
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.encoders import jsonable_encoder
 from fastapi.responses import FileResponse
 from fastapi.responses import StreamingResponse
@@ -85,12 +85,26 @@ def samples():
 
 @app.post("/parse/resume")
 def parse_resume(payload: ResumeTextRequest):
-    return jsonable_encoder(profile_from_text(payload.text, name=payload.name, target_role=payload.target_role))
+    try:
+        return jsonable_encoder(profile_from_text(payload.text, name=payload.name, target_role=payload.target_role))
+    except RuntimeError as e:
+        if "OPENAI_API_KEY is required" in str(e):
+            raise HTTPException(status_code=400, detail="未配置大模型 (OPENAI_API_KEY)。请在 .env 中配置后再使用此功能。")
+        raise HTTPException(status_code=500, detail=str(e))
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail="大模型未能返回有效的 JSON 结构，提取失败，请重试或精简输入的文本。")
 
 
 @app.post("/parse/job")
 def parse_job(payload: JobTextRequest):
-    return jsonable_encoder(job_from_text(payload.text, company=payload.company, title=payload.title))
+    try:
+        return jsonable_encoder(job_from_text(payload.text, company=payload.company, title=payload.title))
+    except RuntimeError as e:
+        if "OPENAI_API_KEY is required" in str(e):
+            raise HTTPException(status_code=400, detail="未配置大模型 (OPENAI_API_KEY)。请在 .env 中配置后再使用此功能。")
+        raise HTTPException(status_code=500, detail=str(e))
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail="大模型未能返回有效的 JSON 结构，提取失败，请重试或精简输入的文本。")
 
 
 def _run_state(payload: RunRequest) -> OfferGraphState:

@@ -104,12 +104,17 @@ def run_recruiter_panel(match: MatchScore, resume: ResumeVariant) -> list[Recrui
             ]
         },
     }
+    from pydantic import BaseModel
+    class FeedbackResponse(BaseModel):
+        feedback: list[RecruiterFeedback]
+
     try:
         data = complete_json(
             llm,
             json.dumps(prompt, ensure_ascii=False),
             system="You are a strict technical hiring panel. Return valid JSON only.",
             expected_key="feedback",
+            json_model=FeedbackResponse,
         )
     except ValueError:
         return base
